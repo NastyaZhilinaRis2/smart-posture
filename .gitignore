@@ -226,13 +226,3 @@ __marimo__/
 # База данных
 *.db
 test.db
-
-# Android
-android/.gradle/
-android/build/
-android/app/build/
-android/local.properties
-android/.idea/
-*.apk
-*.aab
-*.iml
