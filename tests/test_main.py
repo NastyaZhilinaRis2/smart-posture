@@ -142,3 +142,47 @@ def test_alert_saved_once_per_bad_period(mock_send_push):
 def test_alerts_limit_validation():
     response = client.get("/alerts", params={"limit": 0})
     assert response.status_code == 422
+
+
+def test_measure_validation():
+    assert client.post("/measure", json={"distance": -1}).status_code == 422
+    assert client.post("/measure", json={"distance": 501}).status_code == 422
+    assert client.post("/measure", json={}).status_code == 422
+    assert client.post("/measure", json={"distance": "abc"}).status_code == 422
+
+
+def test_settings_validation():
+    assert client.post("/settings", json={"threshold": -5}).status_code == 422
+    assert client.post("/settings", json={"duration": 0}).status_code == 422
+    assert client.post("/settings", json={"duration": 3601}).status_code == 422
+
+
+def test_update_duration_keeps_threshold():
+    client.post("/settings", json={"threshold": 15})
+    response = client.post("/settings", json={"duration": 60})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["duration"] == 60
+    assert data["threshold"] == 15
+
+
+def test_status_after_measure():
+    client.post("/measure", json={"distance": 10})
+    data = client.get("/status").json()
+    assert data["distance"] == 10
+    assert data["status"] == "warning"
+    assert data["bad_since"] is not None
+    assert data["last_update"] is not None
+
+
+def test_posture_recovers_to_ok():
+    client.post("/measure", json={"distance": 10})
+    response = client.post("/measure", json={"distance": 40})
+    assert response.json()["current"] == "ok"
+    assert client.get("/status").json()["bad_since"] is None
+
+
+def test_measurements_saved_in_stats():
+    for distance in (40, 10, 40):
+        client.post("/measure", json={"distance": distance})
+    assert client.get("/stats").json()["total_samples"] == 3
