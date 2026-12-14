@@ -2,9 +2,11 @@ from datetime import datetime
 import logging
 from sqlalchemy.orm import Session
 
-from app.models import Setting, Measurement, DeviceState
+from app.models import Alert, Setting, Measurement, DeviceState
 
 logger = logging.getLogger(__name__)
+
+PUSH_MESSAGE = "Плохая осанка! Пора выпрямиться."
 
 
 def send_push_notification_stub(message: str) -> None:
@@ -12,6 +14,12 @@ def send_push_notification_stub(message: str) -> None:
     Заглушка для отправки push-уведомлений.
     """
     logger.warning(f"🔔 [PUSH STUB] Отправка уведомления: {message}")
+
+
+def save_alert(db: Session, distance: float, bad_seconds: float, message: str, timestamp: datetime) -> None:
+    alert = Alert(distance=distance, bad_seconds=int(bad_seconds), message=message, timestamp=timestamp)
+    db.add(alert)
+    db.commit()
 
 
 def get_setting(db: Session, key: str, default) -> str:
@@ -80,6 +88,7 @@ def check_posture(db: Session, distance: float) -> str:
     is_bad_now = diff > threshold
     now = datetime.now()
 
+    bad_seconds = 0.0
     if is_bad_now:
         bad_since = state["bad_since"]
         if bad_since is None:
@@ -95,8 +104,9 @@ def check_posture(db: Session, distance: float) -> str:
         update_state(db, status="ok", bad_since=None, set_bad_since=True)
 
     if new_status == "bad" and old_status != "bad":
-        send_push_notification_stub("Плохая осанка! Пора выпрямиться.")
-        logger.warning(f"Осанка испорчена! Дистанция: {distance} см. Держится уже {duration} сек.")
+        send_push_notification_stub(PUSH_MESSAGE)
+        save_alert(db, distance, bad_seconds, PUSH_MESSAGE, now)
+        logger.warning(f"Осанка испорчена! Дистанция: {distance} см. Держится уже {int(bad_seconds)} сек.")
     elif new_status == "ok" and old_status != "ok":
         logger.info(f"Осанка восстановлена. Дистанция: {distance} см.")
 

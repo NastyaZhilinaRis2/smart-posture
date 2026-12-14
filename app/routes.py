@@ -1,11 +1,11 @@
 from datetime import datetime, date, time
 import logging
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Measurement
+from app.models import Alert, Measurement
 from app.schemas import Measure, Settings
 from app.services import (
     get_state,
@@ -67,12 +67,22 @@ def stats(db: Session = Depends(get_db)):
 
 
 @router.get("/alerts")
-def alerts(limit: int = 10, db: Session = Depends(get_db)):
-    rows = db.query(Measurement).filter(Measurement.status == "bad").order_by(Measurement.id.desc()).limit(limit).all()
+def alerts(limit: int = Query(default=10, ge=1, le=100), db: Session = Depends(get_db)):
+    """Журнал тревог: моменты, когда осанка стала плохой и было отправлено уведомление."""
+    rows = db.query(Alert).order_by(Alert.id.desc()).limit(limit).all()
 
     return {
         "count": len(rows),
-        "alerts": [{"id": r.id, "distance": r.distance, "timestamp": r.timestamp.isoformat()} for r in rows],
+        "alerts": [
+            {
+                "id": r.id,
+                "distance": r.distance,
+                "bad_seconds": r.bad_seconds,
+                "message": r.message,
+                "timestamp": r.timestamp.isoformat(),
+            }
+            for r in rows
+        ],
     }
 
 

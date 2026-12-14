@@ -23,3 +23,14 @@ class DeviceState(Base):
     status = Column(String, default="ok")
     bad_since = Column(DateTime, nullable=True)
     last_update = Column(DateTime, nullable=True)
+
+
+class Alert(Base):
+    """Тревога: момент, когда осанка стала плохой и было отправлено уведомление."""
+
+    __tablename__ = "alerts"
+    id = Column(Integer, primary_key=True, index=True)
+    distance = Column(Float)
+    bad_seconds = Column(Integer)
+    message = Column(String)
+    timestamp = Column(DateTime)

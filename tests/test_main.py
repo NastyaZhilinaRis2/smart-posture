@@ -83,3 +83,33 @@ def test_push_notification_stub_called(mock_send_push):
     assert response.json()["current"] == "bad"
 
     mock_send_push.assert_called_once_with("Плохая осанка! Пора выпрямиться.")
+
+
+def test_alerts_empty():
+    response = client.get("/alerts")
+    assert response.status_code == 200
+    assert response.json() == {"count": 0, "alerts": []}
+
+
+@patch("app.services.send_push_notification_stub")
+def test_alert_saved_once_per_bad_period(mock_send_push):
+    client.post("/measure", json={"distance": 40})
+    client.post("/calibrate")
+    client.post("/settings", json={"threshold": 10, "duration": 1})
+
+    client.post("/measure", json={"distance": 10})
+    time.sleep(1.1)
+    client.post("/measure", json={"distance": 10})
+    client.post("/measure", json={"distance": 10})
+
+    data = client.get("/alerts").json()
+    assert data["count"] == 1
+    alert = data["alerts"][0]
+    assert alert["distance"] == 10
+    assert alert["bad_seconds"] >= 1
+    assert alert["message"] == "Плохая осанка! Пора выпрямиться."
+
+
+def test_alerts_limit_validation():
+    response = client.get("/alerts", params={"limit": 0})
+    assert response.status_code == 422
