@@ -1,8 +1,7 @@
-# Prompt: "Напиши тесты pytest для FastAPI-сервера"
-# Prompt: "Добавь проверки для всех эндпоинтов"
-
 import sys
 import os
+import time
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -66,3 +65,21 @@ def test_stats():
     data = response.json()
     assert "good_minutes" in data
     assert "bad_minutes" in data
+
+
+@patch("app.services.send_push_notification_stub")
+def test_push_notification_stub_called(mock_send_push):
+    client.post("/measure", json={"distance": 40})
+    client.post("/calibrate")
+
+    client.post("/settings", json={"threshold": 10, "duration": 1})
+
+    client.post("/measure", json={"distance": 10})
+
+    time.sleep(1.1)
+
+    response = client.post("/measure", json={"distance": 10})
+    assert response.status_code == 200
+    assert response.json()["current"] == "bad"
+
+    mock_send_push.assert_called_once_with("Плохая осанка! Пора выпрямиться.")

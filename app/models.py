@@ -1,7 +1,3 @@
-# Prompt: "Опиши две таблицы SQLAlchemy: measurements (id, distance, status, timestamp) и settings (key, value)"
-# Prompt: "В measurements поле id — первичный ключ с автоинкрементом"
-# Prompt: "В settings ключ key — первичный ключ"
-
 from sqlalchemy import Column, Integer, Float, String, DateTime
 from app.database import Base
 
