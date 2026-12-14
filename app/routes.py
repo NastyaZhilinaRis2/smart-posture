@@ -14,6 +14,7 @@ from app.services import (
     set_setting,
     check_posture,
     save_measurement,
+    compute_posture_seconds,
 )
 
 logger = logging.getLogger(__name__)
@@ -47,22 +48,21 @@ def stats(db: Session = Depends(get_db)):
     start = datetime.combine(today, time.min)
     end = datetime.combine(today, time.max)
 
-    rows = db.query(Measurement).filter(Measurement.timestamp >= start, Measurement.timestamp <= end).all()
-
-    counts = {}
-    for row in rows:
-        counts[row.status] = counts.get(row.status, 0) + 1
-    total = sum(counts.values())
-
-    seconds_per_sample = 2
-    good_seconds = (counts.get("ok", 0) + counts.get("warning", 0)) * seconds_per_sample
-    bad_seconds = counts.get("bad", 0) * seconds_per_sample
+    rows = (
+        db.query(Measurement)
+        .filter(Measurement.timestamp >= start, Measurement.timestamp <= end)
+        .order_by(Measurement.timestamp)
+        .all()
+    )
+    seconds = compute_posture_seconds(rows, min(datetime.now(), end))
 
     return {
         "date": today.isoformat(),
-        "total_samples": total,
-        "good_minutes": round(good_seconds / 60, 1),
-        "bad_minutes": round(bad_seconds / 60, 1),
+        "total_samples": len(rows),
+        "good_seconds": round(seconds["good_seconds"]),
+        "bad_seconds": round(seconds["bad_seconds"]),
+        "good_minutes": round(seconds["good_seconds"] / 60, 1),
+        "bad_minutes": round(seconds["bad_seconds"] / 60, 1),
     }
 
 

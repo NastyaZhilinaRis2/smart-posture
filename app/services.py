@@ -8,6 +8,10 @@ logger = logging.getLogger(__name__)
 
 PUSH_MESSAGE = "Плохая осанка! Пора выпрямиться."
 
+# Если между замерами прошло больше этого времени, считаем, что датчик был выключен,
+# и засчитываем замеру не больше MAX_SAMPLE_GAP_SECONDS секунд.
+MAX_SAMPLE_GAP_SECONDS = 10
+
 
 def send_push_notification_stub(message: str) -> None:
     """
@@ -118,3 +122,23 @@ def save_measurement(db: Session, distance: float, status: str, timestamp: datet
     db.add(m)
     db.commit()
     logger.debug(f"Измерение сохранено: dist={distance}, status={status}")
+
+
+def compute_posture_seconds(rows: list, now: datetime) -> dict:
+    """
+    Считает, сколько секунд осанка была хорошей и плохой.
+
+    Каждому замеру засчитывается время до следующего замера (для последнего — до now),
+    но не больше MAX_SAMPLE_GAP_SECONDS. Статусы "ok" и "warning" считаются хорошей осанкой.
+    """
+    rows = sorted(rows, key=lambda r: r.timestamp)
+    good_seconds = 0.0
+    bad_seconds = 0.0
+    for i, row in enumerate(rows):
+        next_ts = rows[i + 1].timestamp if i + 1 < len(rows) else now
+        seconds = min(max((next_ts - row.timestamp).total_seconds(), 0), MAX_SAMPLE_GAP_SECONDS)
+        if row.status == "bad":
+            bad_seconds += seconds
+        else:
+            good_seconds += seconds
+    return {"good_seconds": good_seconds, "bad_seconds": bad_seconds}

@@ -1,12 +1,15 @@
 import sys
 import os
 import time
+from datetime import datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from fastapi.testclient import TestClient
 from main import app
+from app.services import compute_posture_seconds
 
 client = TestClient(app)
 
@@ -63,8 +66,34 @@ def test_stats():
     response = client.get("/stats")
     assert response.status_code == 200
     data = response.json()
-    assert "good_minutes" in data
-    assert "bad_minutes" in data
+    assert data["total_samples"] == 0
+    assert data["good_minutes"] == 0
+    assert data["bad_minutes"] == 0
+
+
+def test_stats_counts_samples():
+    client.post("/measure", json={"distance": 40})
+    client.post("/measure", json={"distance": 41})
+    data = client.get("/stats").json()
+    assert data["total_samples"] == 2
+    assert data["bad_seconds"] == 0
+
+
+def test_compute_posture_seconds():
+    t0 = datetime(2026, 12, 1, 12, 0, 0)
+
+    def row(seconds, status):
+        return SimpleNamespace(timestamp=t0 + timedelta(seconds=seconds), status=status)
+
+    rows = [
+        row(0, "ok"),  # 2 с до следующего замера
+        row(2, "warning"),  # 3 с, warning считается хорошей осанкой
+        row(5, "bad"),  # 2 с
+        row(7, "bad"),  # 60 с до следующего, но засчитывается не больше 10 с
+        row(67, "ok"),  # последний замер: 5 с до now
+    ]
+    result = compute_posture_seconds(rows, now=t0 + timedelta(seconds=72))
+    assert result == {"good_seconds": 10, "bad_seconds": 12}
 
 
 @patch("app.services.send_push_notification_stub")
