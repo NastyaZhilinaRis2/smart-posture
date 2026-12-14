@@ -1,16 +1,5 @@
-# Prompt: "Создай APIRouter и вынеси в него все эндпоинты FastAPI"
-# Prompt: "GET / — проверка, что сервер жив"
-# Prompt: "POST /measure — принимает расстояние, вызывает check_posture, сохраняет измерение и возвращает текущий статус"
-# Prompt: "GET /status — возвращает текущее состояние из state"
-# Prompt: "GET /stats — считает за сегодня количество измерений по статусам и переводит в минуты, предполагая что датчик шлёт данные раз в 2 секунды"
-# Prompt: "GET /alerts — возвращает последние N случаев плохой осанки (status='bad') из базы, по умолчанию 10"
-# Prompt: "GET /settings — возвращает текущие настройки из базы"
-# Prompt: "POST /settings — обновляет только те поля, которые пришли в запросе"
-# Prompt: "POST /calibrate — сохраняет текущее расстояние как правильное"
-
-# Prompt: "Перепиши эндпоинты так, чтобы состояние устройства читалось и писалось через get_state и update_state из базы данных, а не через глобальный словарь state"
-
 from datetime import datetime, date, time
+import logging
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -27,6 +16,7 @@ from app.services import (
     save_measurement,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -37,6 +27,7 @@ def root():
 
 @router.post("/measure")
 def measure(data: Measure, db: Session = Depends(get_db)):
+    logger.info(f"Получен новый замер: {data.distance} см") # Лог запроса
     new_status = check_posture(db, data.distance)
     now = datetime.now()
     update_state(db, distance=data.distance, last_update=now)
@@ -51,6 +42,7 @@ def status(db: Session = Depends(get_db)):
 
 @router.get("/stats")
 def stats(db: Session = Depends(get_db)):
+    logger.info("Запрос статистики за сегодня")
     today = date.today()
     start = datetime.combine(today, time.min)
     end = datetime.combine(today, time.max)
@@ -107,6 +99,7 @@ def get_settings(db: Session = Depends(get_db)):
 
 @router.post("/settings")
 def update_settings(new: Settings, db: Session = Depends(get_db)):
+    logger.info(f"Обновление настроек: {new.model_dump(exclude_unset=True)}")
     if new.threshold is not None:
         set_setting(db, "threshold", new.threshold)
     if new.duration is not None:
@@ -117,5 +110,6 @@ def update_settings(new: Settings, db: Session = Depends(get_db)):
 @router.post("/calibrate")
 def calibrate(db: Session = Depends(get_db)):
     state = get_state(db)
+    logger.info(f"Калибровка устройства. Текущая дистанция {state['distance']} сохранена как эталон.")
     set_setting(db, "calibrated", state["distance"])
     return {"status": "calibrated", "distance": state["distance"]}

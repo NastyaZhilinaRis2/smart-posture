@@ -1,0 +1,25 @@
+services:
+  db:
+    image: postgres:16
+    container_name: smart-posture-db
+    environment:
+      POSTGRES_USER: posture
+      POSTGRES_PASSWORD: posture
+      POSTGRES_DB: posture
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  app:
+    build: .
+    container_name: smart-posture-app
+    environment:
+      DATABASE_URL: postgresql://posture:posture@db:5432/posture
+    ports:
+      - "8001:8000"
+    depends_on:
+      - db
+
+volumes:
+  pgdata:

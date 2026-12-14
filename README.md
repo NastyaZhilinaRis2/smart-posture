@@ -14,3 +14,6 @@
 
 ## Ожидаемый результат к декабрю 2026 года
 Работающий сервер на FastAPI с REST API, покрытый тестами, с настроенным CI/CD через GitHub Actions и Railway, документация (README, описание API).
+
+## Живой сервер
+https://smart-posture-production.up.railway.app/

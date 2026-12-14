@@ -1,11 +1,17 @@
-# Prompt: "Если два запроса придут одновременно, то данные могут перезаписаться. Поэтому перепиши state в базу. Создай таблицу device_state с одной строкой: distance, status, bad_since, last_update"
-# Prompt: "Передавай сессию БД как аргумент функции, а не открывай SessionLocal внутри"
-
 from datetime import datetime
-from typing import Optional
+import logging
 from sqlalchemy.orm import Session
 
 from app.models import Setting, Measurement, DeviceState
+
+logger = logging.getLogger(__name__)
+
+
+def send_push_notification_stub(message: str) -> None:
+    """
+    Заглушка для отправки push-уведомлений.
+    """
+    logger.warning(f"🔔 [PUSH STUB] Отправка уведомления: {message}")
 
 
 def get_setting(db: Session, key: str, default) -> str:
@@ -24,6 +30,7 @@ def set_setting(db: Session, key: str, value) -> None:
     else:
         row.value = str(value)
     db.commit()
+    logger.info(f"Настройка обновлена: {key} = {value}")
 
 
 def get_state(db: Session) -> dict:
@@ -42,7 +49,6 @@ def get_state(db: Session) -> dict:
 
 
 def update_state(db: Session, distance=None, status=None, bad_since=None, last_update=None, set_bad_since=False) -> None:
-    """Обновляет состояние в БД."""
     row = db.query(DeviceState).first()
     if row is None:
         row = DeviceState()
@@ -62,6 +68,7 @@ def update_state(db: Session, distance=None, status=None, bad_since=None, last_u
 
 def check_posture(db: Session, distance: float) -> str:
     state = get_state(db)
+    old_status = state["status"]
 
     threshold = float(get_setting(db, "threshold", 10))
     duration = int(get_setting(db, "duration", 300))
@@ -82,12 +89,20 @@ def check_posture(db: Session, distance: float) -> str:
         new_status = "bad" if bad_seconds >= duration else "warning"
         update_state(db, status=new_status, bad_since=bad_since_dt, set_bad_since=True)
     else:
+        new_status = "ok"
         update_state(db, status="ok", bad_since=None, set_bad_since=True)
 
-    return get_state(db)["status"]
+    if new_status == "bad" and old_status != "bad":
+        send_push_notification_stub("Плохая осанка! Пора выпрямиться.")
+        logger.warning(f"Осанка испорчена! Дистанция: {distance} см. Держится уже {duration} сек.")
+    elif new_status == "ok" and old_status != "ok":
+        logger.info(f"Осанка восстановлена. Дистанция: {distance} см.")
+
+    return new_status
 
 
 def save_measurement(db: Session, distance: float, status: str, timestamp: datetime) -> None:
     m = Measurement(distance=distance, status=status, timestamp=timestamp)
     db.add(m)
     db.commit()
+    logger.debug(f"Измерение сохранено: dist={distance}, status={status}")

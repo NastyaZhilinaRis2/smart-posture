@@ -6,7 +6,7 @@ import pytest
 
 os.environ["DATABASE_URL"] = "sqlite:///./test.db"
 
-from app.database import Base, engine, SessionLocal
+from app.database import Base, engine
 from app import models  # noqa: F401
 
 

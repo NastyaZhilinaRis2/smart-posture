@@ -4,3 +4,4 @@ pytest
 httpx
 sqlalchemy
 psycopg2-binary
+ruff==0.6.9
