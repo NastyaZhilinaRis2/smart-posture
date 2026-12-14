@@ -48,7 +48,9 @@ def get_state(db: Session) -> dict:
     }
 
 
-def update_state(db: Session, distance=None, status=None, bad_since=None, last_update=None, set_bad_since=False) -> None:
+def update_state(
+    db: Session, distance=None, status=None, bad_since=None, last_update=None, set_bad_since=False
+) -> None:
     row = db.query(DeviceState).first()
     if row is None:
         row = DeviceState()

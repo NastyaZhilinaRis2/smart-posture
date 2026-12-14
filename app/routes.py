@@ -27,7 +27,7 @@ def root():
 
 @router.post("/measure")
 def measure(data: Measure, db: Session = Depends(get_db)):
-    logger.info(f"Получен новый замер: {data.distance} см") # Лог запроса
+    logger.info(f"Получен новый замер: {data.distance} см")  # Лог запроса
     new_status = check_posture(db, data.distance)
     now = datetime.now()
     update_state(db, distance=data.distance, last_update=now)
@@ -47,10 +47,7 @@ def stats(db: Session = Depends(get_db)):
     start = datetime.combine(today, time.min)
     end = datetime.combine(today, time.max)
 
-    rows = db.query(Measurement).filter(
-        Measurement.timestamp >= start,
-        Measurement.timestamp <= end
-    ).all()
+    rows = db.query(Measurement).filter(Measurement.timestamp >= start, Measurement.timestamp <= end).all()
 
     counts = {}
     for row in rows:
@@ -65,26 +62,17 @@ def stats(db: Session = Depends(get_db)):
         "date": today.isoformat(),
         "total_samples": total,
         "good_minutes": round(good_seconds / 60, 1),
-        "bad_minutes": round(bad_seconds / 60, 1)
+        "bad_minutes": round(bad_seconds / 60, 1),
     }
 
 
 @router.get("/alerts")
 def alerts(limit: int = 10, db: Session = Depends(get_db)):
-    rows = (
-        db.query(Measurement)
-        .filter(Measurement.status == "bad")
-        .order_by(Measurement.id.desc())
-        .limit(limit)
-        .all()
-    )
+    rows = db.query(Measurement).filter(Measurement.status == "bad").order_by(Measurement.id.desc()).limit(limit).all()
 
     return {
         "count": len(rows),
-        "alerts": [
-            {"id": r.id, "distance": r.distance, "timestamp": r.timestamp.isoformat()}
-            for r in rows
-        ]
+        "alerts": [{"id": r.id, "distance": r.distance, "timestamp": r.timestamp.isoformat()} for r in rows],
     }
 
 
@@ -93,7 +81,7 @@ def get_settings(db: Session = Depends(get_db)):
     return {
         "threshold": float(get_setting(db, "threshold", 10)),
         "duration": int(get_setting(db, "duration", 300)),
-        "calibrated": float(get_setting(db, "calibrated", 40))
+        "calibrated": float(get_setting(db, "calibrated", 40)),
     }
 
 
